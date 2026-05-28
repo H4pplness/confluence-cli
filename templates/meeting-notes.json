@@ -1,0 +1,68 @@
+{
+  "name": "meeting-notes",
+  "displayName": "Biên bản họp",
+  "description": "Template ghi chép nội dung và action items cuộc họp",
+  "author": "confluence-cli",
+  "variables": [
+    {
+      "key": "title",
+      "label": "Tiêu đề cuộc họp",
+      "description": "Chủ đề chính của cuộc họp",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "ngay",
+      "label": "Ngày họp",
+      "description": "Ngày và giờ tổ chức",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "thanh_phan",
+      "label": "Thành phần tham dự",
+      "description": "Danh sách người tham dự",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "nguoi_ghi",
+      "label": "Người ghi biên bản",
+      "description": "Tên người ghi chép",
+      "required": false,
+      "type": "text",
+      "defaultValue": ""
+    },
+    {
+      "key": "muc_tieu",
+      "label": "Mục tiêu cuộc họp",
+      "description": "Mục đích, kỳ vọng đạt được",
+      "required": false,
+      "type": "text",
+      "defaultValue": ""
+    },
+    {
+      "key": "noi_dung",
+      "label": "Nội dung thảo luận",
+      "description": "Tóm tắt các nội dung đã bàn",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "quyet_dinh",
+      "label": "Quyết định",
+      "description": "Các quyết định đã được thống nhất",
+      "required": false,
+      "type": "text",
+      "defaultValue": ""
+    },
+    {
+      "key": "action_items",
+      "label": "Action items",
+      "description": "Công việc cần làm, người phụ trách, deadline",
+      "required": false,
+      "type": "text",
+      "defaultValue": ""
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "name": "feature-design",
+  "displayName": "Thiết kế tính năng",
+  "description": "Template chuẩn cho tài liệu thiết kế tính năng mới",
+  "author": "confluence-cli",
+  "variables": [
+    {
+      "key": "title",
+      "label": "Tiêu đề",
+      "description": "Tên tính năng / module",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "mo_ta_chuc_nang",
+      "label": "Mô tả chức năng",
+      "description": "Mô tả tổng quan về chức năng, mục đích sử dụng",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "thiet_ke_api",
+      "label": "Thiết kế API",
+      "description": "Danh sách endpoint, method, request/response format",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "key": "thiet_ke_database",
+      "label": "Thiết kế Database",
+      "description": "Schema, bảng, quan hệ, index",
+      "required": false,
+      "type": "text",
+      "defaultValue": "Không áp dụng"
+    },
+    {
+      "key": "yeu_cau_phi_chuc_nang",
+      "label": "Yêu cầu phi chức năng",
+      "description": "Performance, security, scalability...",
+      "required": false,
+      "type": "text",
+      "defaultValue": "Không áp dụng"
+    }
+  ]
+}
