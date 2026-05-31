@@ -3,6 +3,7 @@
 const { Command } = require('commander');
 const chalk  = require('chalk');
 const fs     = require('fs');
+const path   = require('path');
 const logger = require('../utils/logger');
 const configStore    = require('../utils/configStore');
 const templateService = require('../services/templateService');
@@ -12,6 +13,64 @@ const page = new Command('page');
 page.description('Thao tác với trang Confluence');
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function buildPageUrl(data) {
+  if (!data || !data._links) return null;
+  if (data._links.base && data._links.webui) return data._links.base + data._links.webui;
+  return data._links.webui || null;
+}
+
+function safeFilePart(value) {
+  const cleaned = String(value || 'page')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase();
+
+  return (cleaned || 'page').slice(0, 80);
+}
+
+function getMetaPathForBodyFile(bodyFile) {
+  const parsed = path.parse(bodyFile);
+  return path.join(parsed.dir, `${parsed.name}.meta.json`);
+}
+
+function readJsonFile(filePath) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+  } catch (err) {
+    logger.error(`File JSON khong hop le: ${err.message}`);
+    process.exit(1);
+  }
+}
+
+function writeDownloadedPage(data, outputDir, profileName) {
+  const version = data.version ? data.version.number : 0;
+  const titleSlug = safeFilePart(data.title);
+  const baseName = `${data.id}-v${version}-${titleSlug}`;
+  const dir = path.resolve(outputDir || path.join(process.cwd(), 'confluence-pages'));
+  const bodyPath = path.join(dir, `${baseName}.html`);
+  const metaPath = path.join(dir, `${baseName}.meta.json`);
+  const rawHtml = data.body && data.body.storage ? data.body.storage.value : '';
+
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(bodyPath, rawHtml, 'utf-8');
+  fs.writeFileSync(metaPath, JSON.stringify({
+    pageId: String(data.id),
+    title: data.title,
+    version,
+    spaceKey: data.space ? data.space.key : undefined,
+    url: buildPageUrl(data),
+    profileName,
+    downloadedAt: new Date().toISOString(),
+    bodyFile: path.basename(bodyPath),
+  }, null, 2), 'utf-8');
+
+  return { bodyPath, metaPath };
+}
 
 /**
  * Parse data từ JSON string hoặc file
@@ -152,90 +211,86 @@ page
 
 page
   .command('update')
-  .description('Cập nhật trang Confluence')
-  .option('--from-file <path>',   'Đọc toàn bộ input từ file JSON')
-  .option('--page-id <id>',       'ID trang cần cập nhật')
-  .option('-t, --title <title>',  'Tiêu đề mới (nếu muốn đổi)')
-  .option('--template <name>',    'Tên template')
-  .option('-d, --data <json>',    'Data JSON để fill vào template')
-  .option('-p, --profile <name>', 'Auth profile (mặc định: active profile)')
-  .option('--dry-run',            'Chỉ render HTML, không gọi API')
+  .description('Cap nhat body HTML cua trang Confluence')
+  .requiredOption('-f, --file <path>', 'File .html da download hoac file storage HTML')
+  .option('--page-id <id>', 'ID trang neu khong co metadata')
+  .option('-t, --title <title>', 'Tieu de moi (mac dinh: title trong metadata hoac tren server)')
+  .option('-p, --profile <name>', 'Auth profile (mac dinh: profile trong metadata hoac active profile)')
+  .option('--force', 'Bo qua conflict version giua metadata va server')
+  .option('--dry-run', 'Chi preview, khong goi API update')
   .action(async (opts) => {
-    let input = {};
-    if (opts.fromFile) {
-      input = loadFromFile(opts.fromFile);
-    }
-
-    const pageId       = opts.pageId    || input.pageId;
-    const title        = opts.title     || input.title;
-    const templateName = opts.template  || input.templateName || input.template;
-    const data         = opts.data      ? parseData(opts.data) : (input.data || {});
-
-    const missing = [];
-    if (!pageId)       missing.push('--page-id (hoặc pageId trong file)');
-    if (!title)        missing.push('--title (hoặc title trong file)');
-    if (!templateName) missing.push('--template (hoặc templateName trong file)');
-
-    if (missing.length > 0) {
-      logger.error('Thiếu thông tin bắt buộc:');
-      missing.forEach((m) => console.log(`  ${chalk.red('•')} ${m}`));
+    const bodyPath = path.resolve(opts.file);
+    if (!fs.existsSync(bodyPath)) {
+      logger.error(`File khong tim thay: ${bodyPath}`);
       process.exit(1);
     }
 
-    // Validate template data
-    try {
-      const { missing: missingVars, warnings } = templateService.validateData(templateName, data);
-      if (missingVars.length > 0) {
-        logger.error(`Thiếu các biến bắt buộc: ${missingVars.map((v) => v.key).join(', ')}`);
-        process.exit(1);
-      }
-      if (warnings.length > 0) {
-        warnings.forEach((v) => {
-          logger.warn(`Biến tùy chọn không có giá trị: ${v.key}${v.defaultValue !== undefined ? ` (dùng mặc định: "${v.defaultValue}")` : ''}`);
-        });
-      }
-    } catch (err) {
-      logger.error(err.message);
+    const metaPath = getMetaPathForBodyFile(bodyPath);
+    const metadata = fs.existsSync(metaPath) ? readJsonFile(metaPath) : {};
+    if (opts.pageId && metadata.pageId && String(opts.pageId) !== String(metadata.pageId)) {
+      logger.error(`--page-id (${opts.pageId}) khac pageId trong metadata (${metadata.pageId})`);
       process.exit(1);
     }
-
-    // Render
-    let htmlContent;
-    try {
-      htmlContent = templateService.renderTemplate(templateName, data);
-    } catch (err) {
-      logger.error(err.message);
+    const pageId = opts.pageId || metadata.pageId;
+    if (!pageId) {
+      logger.error('Thieu --page-id va khong tim thay metadata canh file HTML');
+      logger.info(`Metadata mac dinh: ${metaPath}`);
       process.exit(1);
-    }
-
-    if (opts.dryRun) {
-      logger.info('[DRY RUN] HTML sẽ được gửi lên Confluence:\n');
-      logger.divider();
-      console.log(htmlContent);
-      logger.divider();
-      logger.warn('Dry run — không có gì được cập nhật');
-      return;
     }
 
     let profile;
     try {
-      profile = configStore.resolveProfile(opts.profile);
+      profile = configStore.resolveProfile(opts.profile || metadata.profileName);
     } catch (err) {
       logger.error(err.message);
       process.exit(1);
     }
 
-    const spinner = logger.spinner('Đang cập nhật trang...');
+    let currentPage;
     try {
-      const result = await confluenceService.writePage(profile, {
+      currentPage = await confluenceService.getPage(profile, pageId);
+    } catch (err) {
+      logger.error(err.message);
+      process.exit(1);
+    }
+
+    const serverVersion = currentPage.version ? currentPage.version.number : null;
+    if (metadata.version && serverVersion && Number(metadata.version) !== Number(serverVersion) && !opts.force) {
+      logger.error(`Page da thay doi tu khi download: local v${metadata.version}, server v${serverVersion}`);
+      logger.info('Hay download lai page, merge thay doi, roi update lai. Dung --force neu muon ghi de bang file hien tai.');
+      process.exit(1);
+    }
+
+    const title = opts.title || metadata.title || currentPage.title;
+    const htmlContent = fs.readFileSync(bodyPath, 'utf-8');
+
+    if (opts.dryRun) {
+      logger.info('[DRY RUN] Body HTML se duoc update len Confluence:\n');
+      logger.divider();
+      logger.field('Page ID:', pageId);
+      logger.field('Title:', title);
+      logger.field('File:', bodyPath);
+      logger.field('Local version:', metadata.version || '-');
+      logger.field('Server version:', serverVersion || '-');
+      logger.divider();
+      console.log(htmlContent);
+      logger.divider();
+      logger.warn('Dry run - khong co gi duoc cap nhat');
+      return;
+    }
+
+    const spinner = logger.spinner('Dang cap nhat trang...');
+    try {
+      const result = await confluenceService.updatePage(profile, {
         pageId,
         title,
         htmlContent,
+        currentVersion: serverVersion,
       });
       spinner.stop();
-      printResult(result, 'Đã cập nhật trang');
+      printResult(result, 'Da cap nhat trang');
     } catch (err) {
-      spinner.fail(chalk.red('Cập nhật trang thất bại'));
+      spinner.fail(chalk.red('Cap nhat trang that bai'));
       logger.error(err.message);
       process.exit(1);
     }
@@ -247,6 +302,9 @@ page
   .command('get')
   .description('Lấy thông tin trang Confluence')
   .requiredOption('--page-id <id>', 'ID trang')
+  .option('--raw', 'In raw storage HTML của body page')
+  .option('--download', 'Tai body storage HTML va metadata ve file local')
+  .option('-o, --output <dir>', 'Thu muc download (mac dinh: ./confluence-pages)')
   .option('-p, --profile <name>', 'Auth profile (mặc định: active profile)')
   .action(async (opts) => {
     let profile;
@@ -259,7 +317,9 @@ page
 
     const spinner = logger.spinner('Đang lấy thông tin trang...');
     try {
-      const data = await confluenceService.getPage(profile, opts.pageId);
+      const data = await confluenceService.getPage(profile, opts.pageId, {
+        includeStorageBody: opts.raw || opts.download,
+      });
       spinner.stop();
 
       const url = data._links && data._links.base
@@ -276,6 +336,27 @@ page
       }
       logger.field('URL:', chalk.cyan(url));
       logger.divider();
+
+      if (opts.raw) {
+        const rawHtml = data.body && data.body.storage
+          ? data.body.storage.value
+          : '';
+
+        logger.field('Raw body:', rawHtml ? 'storage HTML' : '(khong co noi dung)');
+        logger.divider();
+        if (rawHtml) {
+          console.log(rawHtml);
+          logger.divider();
+        }
+      }
+
+      if (opts.download) {
+        const files = writeDownloadedPage(data, opts.output, profile.name);
+        logger.success('Da download page body');
+        logger.field('HTML:', files.bodyPath);
+        logger.field('Metadata:', files.metaPath);
+        logger.divider();
+      }
     } catch (err) {
       spinner.fail(chalk.red('Lấy thông tin trang thất bại'));
       logger.error(err.message);

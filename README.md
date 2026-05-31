@@ -1,6 +1,6 @@
 # confluence-cli
 
-A CLI tool for creating and updating Confluence pages with a template-based workflow.
+A CLI tool for creating Confluence pages from templates and updating existing pages through downloaded storage-format HTML files.
 
 ## Installation
 
@@ -38,6 +38,11 @@ confluence-cli page create \
 
 # Or use a JSON file
 confluence-cli page create --from-file ./input.json
+
+# Download, edit, and update an existing page
+confluence-cli page get --page-id "789012" --download
+confluence-cli page update --file ./confluence-pages/789012-v3-page-title.html --dry-run
+confluence-cli page update --file ./confluence-pages/789012-v3-page-title.html
 ```
 
 ---
@@ -143,16 +148,22 @@ confluence-cli page create --from-file ./input.json --dry-run
 ### Update a Page
 
 ```bash
-confluence-cli page update \
-  --page-id "789012" \
-  --title "Page Title v2" \
-  --template "feature-design" \
-  --data '{"mo_ta_chuc_nang":"..."}'
+# Download raw Confluence storage HTML and metadata
+confluence-cli page get --page-id "789012" --download
 
-confluence-cli page update --from-file ./update.json
+# Edit the downloaded .html file, then dry-run the update
+confluence-cli page update --file ./confluence-pages/789012-v3-page-title.html --dry-run
+
+# Push the edited file back to Confluence
+confluence-cli page update --file ./confluence-pages/789012-v3-page-title.html
+
+# Optional: change the title while updating body HTML
+confluence-cli page update --file ./confluence-pages/789012-v3-page-title.html --title "Page Title v2"
 ```
 
-### JSON File Format (`--from-file`)
+Downloaded pages are saved to `./confluence-pages/` by default as a `.html` body file plus a `.meta.json` file. The metadata records the page ID, title, version, URL, and profile name. `page update --file` checks the downloaded version against the current server version and stops if the page changed; use `--force` only when you intentionally want to overwrite with the local file.
+
+### Create JSON File Format (`--from-file`)
 
 **Create:**
 
@@ -171,24 +182,13 @@ confluence-cli page update --from-file ./update.json
 }
 ```
 
-**Update:**
-
-```json
-{
-  "pageId": "789012",
-  "title": "Authentication Module v2",
-  "templateName": "feature-design",
-  "data": {
-    "title": "Authentication Module v2",
-    "mo_ta_chuc_nang": "Updated content..."
-  }
-}
-```
-
 ### Get Page Details
 
 ```bash
 confluence-cli page get --page-id "789012"
+confluence-cli page get --page-id "789012" --raw
+confluence-cli page get --page-id "789012" --download
+confluence-cli page get --page-id "789012" --download --output ./docs
 ```
 
 ---

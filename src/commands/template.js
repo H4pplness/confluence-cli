@@ -247,7 +247,7 @@ template
     const varTags = variables.map((v) =>
       `\n<h2>${v.label}</h2>\n<p>{{{${v.key}}}}</p>`
     ).join('\n');
-    const defaultContent = `<h1>{{_title}}</h1>${varTags}\n\n<hr/>\n<p><em>Tài liệu tạo bởi confluence-cli | {{_generated_at}}</em></p>\n`;
+    const defaultContent = `<h1>{{title}}</h1>${varTags}\n\n<hr/>\n<p><em>Tài liệu tạo bởi confluence-cli | {{_generated_at}}</em></p>\n`;
 
     const { editNow } = await inquirer.prompt([{
       type: 'confirm',

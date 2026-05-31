@@ -1,7 +1,7 @@
 {
   "name": "@h4pplness/confluence-cli",
-  "version": "1.0.0",
-  "description": "CLI tool để tạo và cập nhật trang Confluence với hệ thống template",
+  "version": "1.0.2",
+  "description": "CLI tool de tao trang Confluence tu template va cap nhat trang qua storage HTML",
   "main": "src/index.js",
   "bin": {
     "confluence-cli": "./bin/cli.js"

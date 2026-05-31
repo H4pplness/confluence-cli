@@ -1,6 +1,6 @@
 # confluence-cli
 
-CLI tool để tạo và cập nhật trang Confluence với hệ thống template.
+CLI tool để tạo trang Confluence từ template và cập nhật trang hiện có qua file HTML storage-format đã download.
 
 ## Cài đặt
 
@@ -38,6 +38,11 @@ confluence-cli page create \
 
 # Hoặc dùng file JSON
 confluence-cli page create --from-file ./input.json
+
+# Download, sửa, rồi cập nhật một trang hiện có
+confluence-cli page get --page-id "789012" --download
+confluence-cli page update --file ./confluence-pages/789012-v3-ten-trang.html --dry-run
+confluence-cli page update --file ./confluence-pages/789012-v3-ten-trang.html
 ```
 
 ---
@@ -143,16 +148,22 @@ confluence-cli page create --from-file ./input.json --dry-run
 ### Cập nhật trang
 
 ```bash
-confluence-cli page update \
-  --page-id "789012" \
-  --title "Tên trang v2" \
-  --template "feature-design" \
-  --data '{"mo_ta_chuc_nang":"..."}'
+# Download raw Confluence storage HTML và metadata
+confluence-cli page get --page-id "789012" --download
 
-confluence-cli page update --from-file ./update.json
+# Sửa file .html đã download, sau đó dry-run
+confluence-cli page update --file ./confluence-pages/789012-v3-ten-trang.html --dry-run
+
+# Push file đã sửa lên Confluence
+confluence-cli page update --file ./confluence-pages/789012-v3-ten-trang.html
+
+# Tùy chọn: đổi title khi cập nhật body HTML
+confluence-cli page update --file ./confluence-pages/789012-v3-ten-trang.html --title "Tên trang v2"
 ```
 
-### Format file JSON (`--from-file`)
+Mặc định page được download vào `./confluence-pages/`, gồm một file `.html` chứa body và một file `.meta.json`. Metadata lưu page ID, title, version, URL và profile name. `page update --file` sẽ so version lúc download với version hiện tại trên server và dừng nếu page đã thay đổi; chỉ dùng `--force` khi bạn chủ động muốn ghi đè bằng file local.
+
+### Format file JSON tạo trang (`--from-file`)
 
 **Create:**
 
@@ -171,24 +182,13 @@ confluence-cli page update --from-file ./update.json
 }
 ```
 
-**Update:**
-
-```json
-{
-  "pageId": "789012",
-  "title": "Module Xác thực v2",
-  "templateName": "feature-design",
-  "data": {
-    "title": "Module Xác thực v2",
-    "mo_ta_chuc_nang": "Nội dung cập nhật..."
-  }
-}
-```
-
 ### Lấy thông tin trang
 
 ```bash
 confluence-cli page get --page-id "789012"
+confluence-cli page get --page-id "789012" --raw
+confluence-cli page get --page-id "789012" --download
+confluence-cli page get --page-id "789012" --download --output ./docs
 ```
 
 ---

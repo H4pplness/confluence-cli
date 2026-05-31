@@ -11,7 +11,7 @@ const templateCommand = require('../src/commands/template');
 
 program
   .name('confluence-cli')
-  .description('CLI tool để tạo và cập nhật trang Confluence với hệ thống template')
+  .description('CLI tool de tao trang Confluence tu template va cap nhat trang qua storage HTML')
   .version(version);
 
 program.addCommand(configCommand);

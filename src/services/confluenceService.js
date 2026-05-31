@@ -55,10 +55,16 @@ function createClient(profile) {
 /**
  * Lấy thông tin page kèm version hiện tại
  */
-async function getPage(profile, pageId) {
+async function getPage(profile, pageId, options = {}) {
   const client = createClient(profile);
+  const expand = ['version', 'space', 'ancestors'];
+
+  if (options.includeStorageBody) {
+    expand.push('body.storage');
+  }
+
   const res = await client.get(`/rest/api/content/${pageId}`, {
-    params: { expand: 'version,space,ancestors' },
+    params: { expand: expand.join(',') },
   });
   return res.data;
 }

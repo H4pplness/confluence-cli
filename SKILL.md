@@ -10,7 +10,7 @@ Use this skill to work with the `confluence-cli` tool in this repository.
 ## Quick Context
 
 - This is a Node.js CLI exposed as `confluence-cli` from `bin/cli.js`.
-- It creates and updates Confluence pages by rendering Handlebars templates to Confluence storage-format HTML.
+- It creates Confluence pages by rendering Handlebars templates to Confluence storage-format HTML, and updates existing pages from downloaded storage-format HTML files.
 - Commands are grouped under `config`, `template`, and `page`.
 - Config and user templates are stored in the OS app-data directory via the `conf` package, not in the repo after installation.
 - Prefer `--dry-run` before any `page create` or `page update` that would call the Confluence API.
@@ -194,36 +194,43 @@ Required create fields are `spaceKey` or `--space`, `title` or `--title`, and `t
 
 ## Updating Pages
 
-Always dry-run the rendered HTML first:
+For existing pages, use the download-edit-update workflow. This avoids guessing which template originally produced a page and lets the agent edit the current page body directly.
+
+Download raw Confluence storage HTML plus metadata into `./confluence-pages/`:
 
 ```bash
-confluence-cli page update --from-file ./update-page.json --dry-run
+confluence-cli page get --page-id 789012 --download
+confluence-cli page get --page-id 789012 --download --output ./docs
 ```
 
-Then update:
+The download creates a `.html` body file and adjacent `.meta.json` file named with page ID, version, and title slug, for example:
+
+```text
+./confluence-pages/789012-v7-module-authentication.html
+./confluence-pages/789012-v7-module-authentication.meta.json
+```
+
+After editing the `.html` file, always dry-run first:
 
 ```bash
-confluence-cli page update --from-file ./update-page.json
+confluence-cli page update --file ./confluence-pages/789012-v7-module-authentication.html --dry-run
 ```
 
-Update input format:
+Then update when the user confirms:
 
-```json
-{
-  "pageId": "789012",
-  "title": "Module Authentication v2",
-  "templateName": "feature-design",
-  "data": {
-    "title": "Module Authentication v2",
-    "mo_ta_chuc_nang": "Updated content",
-    "thiet_ke_api": "POST /auth/login\nPOST /auth/refresh"
-  }
-}
+```bash
+confluence-cli page update --file ./confluence-pages/789012-v7-module-authentication.html
 ```
 
-Required update fields are `pageId` or `--page-id`, `title` or `--title`, and `templateName` or `--template`.
+Optional flags:
 
-The CLI fetches the current Confluence page version before updating and retries once on HTTP 409 conflict.
+```bash
+confluence-cli page update --file ./confluence-pages/789012-v7-module-authentication.html --title "Module Authentication v2"
+confluence-cli page update --file ./confluence-pages/789012-v7-module-authentication.html --profile dc-prod
+confluence-cli page update --file ./confluence-pages/789012-v7-module-authentication.html --force
+```
+
+`page update --file` reads `pageId`, `title`, downloaded `version`, and `profileName` from the adjacent metadata file when present. It fetches the current Confluence version before updating and refuses to update if the server version differs from the downloaded version, unless `--force` is provided. Use `--force` only when the user explicitly wants to overwrite with the local HTML file.
 
 ## Reading Page Metadata
 
@@ -232,9 +239,11 @@ Use:
 ```bash
 confluence-cli page get --page-id 789012
 confluence-cli page get --page-id 789012 --profile dc-prod
+confluence-cli page get --page-id 789012 --raw
+confluence-cli page get --page-id 789012 --download
 ```
 
-This prints title, page ID, space, version, parent, and URL. It does not print the page body.
+By default this prints title, page ID, space, version, parent, and URL. Add `--raw` to also print the page body as raw Confluence storage-format HTML. Add `--download` to save the raw body and metadata to local files.
 
 ## Troubleshooting
 
@@ -242,13 +251,14 @@ This prints title, page ID, space, version, parent, and URL. It does not print t
 - If auth fails with 401, run `confluence-cli config test` and verify the selected profile credentials.
 - If permissions fail with 403, the Confluence account likely lacks page or space permissions.
 - If a page lookup fails with 404, verify the page ID and base URL.
-- If template rendering fails for missing variables, run `confluence-cli template detail <templateName>` and supply all required keys in `data`.
+- If template rendering fails while creating a page, run `confluence-cli template detail <templateName>` and supply all required keys in `data`.
 - If JSON parsing fails for `--data`, switch to a `--from-file` JSON input.
 - If shell quoting differs across Windows PowerShell, cmd, Git Bash, or Unix shells, prefer `--from-file`.
 
 ## Safety Rules
 
 - Do not run non-dry-run create/update commands unless the user has asked to actually write to Confluence.
+- Do not use `page update --force` unless the user explicitly accepts overwriting server changes.
 - Do not delete profiles or templates unless explicitly requested.
 - Do not expose secrets from config files or command output.
 - When generating examples, use placeholder space keys, page IDs, URLs, and credentials unless the user provided real values.
