@@ -1,6 +1,6 @@
 # confluence-cli
 
-CLI tool để tạo trang Confluence từ template và cập nhật trang hiện có qua file HTML storage-format đã download.
+CLI tool để tạo trang Confluence từ template hoặc HTML storage-format, và cập nhật trang hiện có qua file HTML storage-format đã download.
 
 ## Cài đặt
 
@@ -141,6 +141,19 @@ confluence-cli page create \
 # Qua file JSON
 confluence-cli page create --from-file ./input.json
 
+# Không dùng template: tạo từ file Confluence storage HTML
+confluence-cli page create \
+  --space "DEV" \
+  --parent "123456" \
+  --title "Tên trang" \
+  --file ./page.html
+
+# Không dùng template: truyền storage HTML trực tiếp
+confluence-cli page create \
+  --space "DEV" \
+  --title "Tên trang" \
+  --html "<p>Nội dung trang</p>"
+
 # Dry run (preview HTML, không gọi API)
 confluence-cli page create --from-file ./input.json --dry-run
 ```
@@ -167,6 +180,8 @@ Mặc định page được download vào `./confluence-pages/`, gồm một fil
 
 **Create:**
 
+Dùng template:
+
 ```json
 {
   "spaceKey": "DEV",
@@ -181,6 +196,29 @@ Mặc định page được download vào `./confluence-pages/`, gồm một fil
   }
 }
 ```
+
+Không dùng template, truyền `contentFile`:
+
+```json
+{
+  "spaceKey": "DEV",
+  "parentPageId": "123456",
+  "title": "Module Xác thực",
+  "contentFile": "./page.html"
+}
+```
+
+Hoặc truyền trực tiếp `htmlContent`:
+
+```json
+{
+  "spaceKey": "DEV",
+  "title": "Module Xác thực",
+  "htmlContent": "<h1>Module Xác thực</h1><p>Nội dung trang</p>"
+}
+```
+
+`spaceKey` và `title` là bắt buộc. Chỉ truyền đúng một nguồn nội dung: `templateName`, `contentFile`, hoặc `htmlContent`. `parentPageId` là tùy chọn. Nội dung phải dùng Confluence storage-format HTML.
 
 ### Lấy thông tin trang
 

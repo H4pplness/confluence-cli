@@ -101,6 +101,21 @@ function loadFromFile(filePath) {
   }
 }
 
+function readHtmlFile(filePath) {
+  const resolvedPath = path.resolve(filePath);
+  if (!fs.existsSync(resolvedPath)) {
+    logger.error(`File HTML không tìm thấy: ${resolvedPath}`);
+    process.exit(1);
+  }
+
+  try {
+    return fs.readFileSync(resolvedPath, 'utf-8');
+  } catch (err) {
+    logger.error(`Không thể đọc file HTML: ${err.message}`);
+    process.exit(1);
+  }
+}
+
 /**
  * In kết quả page sau khi create/update
  */
@@ -129,6 +144,8 @@ page
   .option('--parent <id>',        'Page ID của trang cha')
   .option('-t, --title <title>',  'Tiêu đề trang')
   .option('--template <name>',    'Tên template')
+  .option('-f, --file <path>',    'File Confluence storage HTML (không dùng template)')
+  .option('--html <html>',        'Confluence storage HTML trực tiếp (không dùng template)')
   .option('-d, --data <json>',    'Data JSON để fill vào template')
   .option('-p, --profile <name>', 'Auth profile (mặc định: active profile)')
   .option('--dry-run',            'Chỉ render HTML, không gọi API')
@@ -142,14 +159,39 @@ page
     const spaceKey     = opts.space    || input.spaceKey    || input.space;
     const parentPageId = opts.parent   || input.parentPageId;
     const title        = opts.title    || input.title;
-    const templateName = opts.template || input.templateName || input.template;
     const data         = opts.data     ? parseData(opts.data) : (input.data || {});
+    let templateName;
+    let contentFile;
+    let directHtml;
+
+    const cliContentSources = [opts.template, opts.file, opts.html]
+      .filter((value) => value !== undefined);
+    if (cliContentSources.length > 1) {
+      logger.error('Chỉ được truyền một nguồn nội dung qua CLI: --template, --file, hoặc --html.');
+      process.exit(1);
+    }
+
+    // A CLI content flag overrides content sources in --from-file.
+    if (opts.template !== undefined) {
+      templateName = opts.template;
+    } else if (opts.file !== undefined) {
+      contentFile = opts.file;
+    } else if (opts.html !== undefined) {
+      directHtml = opts.html;
+    } else {
+      templateName = input.templateName || input.template;
+      contentFile = input.contentFile || input.bodyFile;
+      if (Object.prototype.hasOwnProperty.call(input, 'htmlContent')) {
+        directHtml = input.htmlContent;
+      } else if (Object.prototype.hasOwnProperty.call(input, 'html')) {
+        directHtml = input.html;
+      }
+    }
 
     // Validate bắt buộc
     const missing = [];
     if (!spaceKey)     missing.push('--space (hoặc spaceKey trong file)');
     if (!title)        missing.push('--title (hoặc title trong file)');
-    if (!templateName) missing.push('--template (hoặc templateName trong file)');
 
     if (missing.length > 0) {
       logger.error('Thiếu thông tin bắt buộc:');
@@ -157,18 +199,43 @@ page
       process.exit(1);
     }
 
-    // Render template
-    let htmlContent;
-    try {
-      htmlContent = templateService.renderTemplate(templateName, data);
-    } catch (err) {
-      if (err.code === 'MISSING_REQUIRED_VARS') {
-        logger.error(err.message);
-        logger.info('Xem danh sách biến: confluence-cli template detail ' + templateName);
-      } else {
-        logger.error(err.message);
-      }
+    const contentSources = [
+      templateName ? 'template' : null,
+      contentFile ? 'file' : null,
+      directHtml !== undefined ? 'html' : null,
+    ].filter(Boolean);
+
+    if (contentSources.length === 0) {
+      logger.error('Thiếu nguồn nội dung. Dùng --template, --file, --html, hoặc khai báo templateName/contentFile/htmlContent trong file JSON.');
       process.exit(1);
+    }
+
+    if (contentSources.length > 1) {
+      logger.error('Chỉ được khai báo một nguồn nội dung: templateName, contentFile, hoặc htmlContent.');
+      process.exit(1);
+    }
+
+    let htmlContent;
+    if (templateName) {
+      try {
+        htmlContent = templateService.renderTemplate(templateName, data);
+      } catch (err) {
+        if (err.code === 'MISSING_REQUIRED_VARS') {
+          logger.error(err.message);
+          logger.info('Xem danh sách biến: confluence-cli template detail ' + templateName);
+        } else {
+          logger.error(err.message);
+        }
+        process.exit(1);
+      }
+    } else if (contentFile) {
+      htmlContent = readHtmlFile(contentFile);
+    } else {
+      if (typeof directHtml !== 'string') {
+        logger.error('htmlContent phải là chuỗi Confluence storage HTML.');
+        process.exit(1);
+      }
+      htmlContent = directHtml;
     }
 
     // Dry run: chỉ in HTML

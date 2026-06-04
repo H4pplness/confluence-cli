@@ -1,6 +1,6 @@
 # confluence-cli
 
-A CLI tool for creating Confluence pages from templates and updating existing pages through downloaded storage-format HTML files.
+A CLI tool for creating Confluence pages from templates or storage-format HTML, and updating existing pages through downloaded storage-format HTML files.
 
 ## Installation
 
@@ -141,6 +141,19 @@ confluence-cli page create \
 # Using a JSON file
 confluence-cli page create --from-file ./input.json
 
+# Without a template: create from a Confluence storage HTML file
+confluence-cli page create \
+  --space "DEV" \
+  --parent "123456" \
+  --title "Page Title" \
+  --file ./page.html
+
+# Without a template: provide storage HTML directly
+confluence-cli page create \
+  --space "DEV" \
+  --title "Page Title" \
+  --html "<p>Page content</p>"
+
 # Dry run: preview HTML without calling the API
 confluence-cli page create --from-file ./input.json --dry-run
 ```
@@ -167,6 +180,8 @@ Downloaded pages are saved to `./confluence-pages/` by default as a `.html` body
 
 **Create:**
 
+Using a template:
+
 ```json
 {
   "spaceKey": "DEV",
@@ -181,6 +196,29 @@ Downloaded pages are saved to `./confluence-pages/` by default as a `.html` body
   }
 }
 ```
+
+Without a template, provide either `contentFile`:
+
+```json
+{
+  "spaceKey": "DEV",
+  "parentPageId": "123456",
+  "title": "Authentication Module",
+  "contentFile": "./page.html"
+}
+```
+
+Or provide `htmlContent` directly:
+
+```json
+{
+  "spaceKey": "DEV",
+  "title": "Authentication Module",
+  "htmlContent": "<h1>Authentication Module</h1><p>Page content</p>"
+}
+```
+
+`spaceKey` and `title` are required. Provide exactly one content source: `templateName`, `contentFile`, or `htmlContent`. `parentPageId` is optional. Content must use Confluence storage-format HTML.
 
 ### Get Page Details
 

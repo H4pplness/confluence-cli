@@ -1,6 +1,6 @@
 ---
 name: confluence-cli
-description: Use this skill when Codex needs to operate this repository's confluence-cli Node.js command line tool to configure Confluence profiles, manage Handlebars templates, render dry runs, create or update Confluence pages, inspect page metadata, or troubleshoot CLI/auth/template input issues.
+description: Use this skill when Codex needs to operate this repository's confluence-cli Node.js command line tool to configure Confluence profiles, manage Handlebars templates, render dry runs, create pages from templates or storage HTML, update Confluence pages, inspect page metadata, or troubleshoot CLI/auth/template input issues.
 ---
 
 # Confluence CLI
@@ -10,34 +10,19 @@ Use this skill to work with the `confluence-cli` tool in this repository.
 ## Quick Context
 
 - This is a Node.js CLI exposed as `confluence-cli` from `bin/cli.js`.
-- It creates Confluence pages by rendering Handlebars templates to Confluence storage-format HTML, and updates existing pages from downloaded storage-format HTML files.
+- It creates Confluence pages from rendered Handlebars templates or direct Confluence storage-format HTML, and updates existing pages from downloaded storage-format HTML files.
 - Commands are grouped under `config`, `template`, and `page`.
 - Config and user templates are stored in the OS app-data directory via the `conf` package, not in the repo after installation.
 - Prefer `--dry-run` before any `page create` or `page update` that would call the Confluence API.
 
-## Local Setup
-
-From the repository root:
+## Installation
 
 ```bash
-npm install
-npm start -- --help
+npm install -g @h4pplness/confluence-cli
 ```
 
-For a global command during manual use:
-
-```bash
-npm install -g .
-confluence-cli --help
-```
-
-If the package is not globally installed, run commands through npm:
-
-```bash
-npm start -- config list
-npm start -- template list
-npm start -- page create --from-file ./input.json --dry-run
-```
+After installation, invoke commands directly with `confluence-cli`. Do not use
+`node bin/cli.js` or `npm start` when following this skill.
 
 ## Profiles And Authentication
 
@@ -173,7 +158,28 @@ confluence-cli page create --from-file ./create-page.json --dry-run
 confluence-cli page create --from-file ./create-page.json
 ```
 
-Create input format:
+To create without a template, prefer a storage HTML file:
+
+```bash
+confluence-cli page create \
+  --space DEV \
+  --parent 123456 \
+  --title "Module Authentication" \
+  --file ./module-authentication.html \
+  --dry-run
+```
+
+For short content, storage HTML can be passed directly:
+
+```bash
+confluence-cli page create \
+  --space DEV \
+  --title "Module Authentication" \
+  --html "<h1>Module Authentication</h1><p>Login/logout with JWT</p>" \
+  --dry-run
+```
+
+Template create input format:
 
 ```json
 {
@@ -190,7 +196,18 @@ Create input format:
 }
 ```
 
-Required create fields are `spaceKey` or `--space`, `title` or `--title`, and `templateName` or `--template`. `parentPageId` is optional.
+Create input format without a template:
+
+```json
+{
+  "spaceKey": "DEV",
+  "parentPageId": "123456",
+  "title": "Module Authentication",
+  "contentFile": "./module-authentication.html"
+}
+```
+
+Alternatively, replace `contentFile` with an `htmlContent` string. Required create fields are `spaceKey` or `--space`, `title` or `--title`, and exactly one content source: `templateName`/`--template`, `contentFile`/`--file`, or `htmlContent`/`--html`. `parentPageId` is optional. Direct content must be Confluence storage-format HTML.
 
 ## Updating Pages
 

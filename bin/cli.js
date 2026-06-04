@@ -11,7 +11,7 @@ const templateCommand = require('../src/commands/template');
 
 program
   .name('confluence-cli')
-  .description('CLI tool de tao trang Confluence tu template va cap nhat trang qua storage HTML')
+  .description('CLI tool de tao va cap nhat trang Confluence bang template hoac storage HTML')
   .version(version);
 
 program.addCommand(configCommand);
