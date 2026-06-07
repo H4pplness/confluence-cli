@@ -148,6 +148,22 @@ async function writePage(profile, { pageId, spaceKey, parentPageId, title, htmlC
 }
 
 /**
+ * Tìm kiếm nội dung bằng CQL (Confluence Query Language)
+ */
+async function searchContent(profile, { cql, limit = 10, start = 0 }) {
+  const client = createClient(profile);
+  const res = await client.get('/rest/api/content/search', {
+    params: {
+      cql,
+      limit,
+      start,
+      expand: 'version,space,ancestors',
+    },
+  });
+  return res.data;
+}
+
+/**
  * Test kết nối — gọi endpoint đơn giản
  */
 async function testConnection(profile) {
@@ -161,5 +177,6 @@ module.exports = {
   createPage,
   updatePage,
   writePage,
+  searchContent,
   testConnection,
 };

@@ -1,6 +1,6 @@
 {
   "name": "@h4pplness/confluence-cli",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "CLI tool for creating and updating Confluence pages using templates or storage-format HTML",
   "main": "src/index.js",
   "bin": {

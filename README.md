@@ -231,6 +231,61 @@ confluence-cli page get --page-id "789012" --download --output ./docs
 
 ---
 
+## Search
+
+Search for Confluence pages by keyword or CQL (Confluence Query Language).
+
+### Search by Keyword
+
+```bash
+# Simple keyword search
+confluence-cli search "authentication module"
+
+# Limit search to a specific space
+confluence-cli search "release notes" --space DEV
+
+# Limit number of results
+confluence-cli search "API" --limit 20
+```
+
+### Search by CQL
+
+```bash
+# Direct CQL query
+confluence-cli search --cql 'type=page AND label="release"'
+
+# CQL with space filter
+confluence-cli search --cql 'creator=currentUser()' --space DEV
+
+# Recently modified pages
+confluence-cli search --cql 'lastModified > now("-7d")'
+```
+
+### Pagination
+
+```bash
+# First 10 results (default)
+confluence-cli search "keyword"
+
+# Next 10 results
+confluence-cli search "keyword" --start 10
+
+# Custom page size
+confluence-cli search "keyword" --limit 5 --start 15
+```
+
+### Search Options
+
+| Option | Description |
+|---|---|
+| `--cql <cql>` | Direct CQL query (takes priority over keyword) |
+| `-s, --space <key>` | Limit search to a specific space |
+| `-l, --limit <n>` | Max results (default: 10) |
+| `--start <n>` | Start offset for pagination |
+| `-p, --profile <name>` | Auth profile (default: active profile) |
+
+---
+
 ## Data Location
 
 | OS | Config & Templates |

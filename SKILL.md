@@ -1,6 +1,6 @@
 ---
 name: confluence-cli
-description: Use this skill when Codex needs to operate this repository's confluence-cli Node.js command line tool to configure Confluence profiles, manage Handlebars templates, render dry runs, create pages from templates or storage HTML, update Confluence pages, inspect page metadata, or troubleshoot CLI/auth/template input issues.
+description: Use this skill when Codex needs to operate this repository's confluence-cli Node.js command line tool to configure Confluence profiles, manage Handlebars templates, render dry runs, create pages from templates or storage HTML, update Confluence pages, search for pages by keyword or CQL, inspect page metadata, or troubleshoot CLI/auth/template input issues.
 ---
 
 # Confluence CLI
@@ -10,8 +10,8 @@ Use this skill to work with the `confluence-cli` tool in this repository.
 ## Quick Context
 
 - This is a Node.js CLI exposed as `confluence-cli` from `bin/cli.js`.
-- It creates Confluence pages from rendered Handlebars templates or direct Confluence storage-format HTML, and updates existing pages from downloaded storage-format HTML files.
-- Commands are grouped under `config`, `template`, and `page`.
+- It creates Confluence pages from rendered Handlebars templates or direct Confluence storage-format HTML, updates existing pages from downloaded storage-format HTML files, and searches for pages by keyword or CQL.
+- Commands are grouped under `config`, `template`, `page`, and `search`.
 - Config and user templates are stored in the OS app-data directory via the `conf` package, not in the repo after installation.
 - Prefer `--dry-run` before any `page create` or `page update` that would call the Confluence API.
 
@@ -248,6 +248,43 @@ confluence-cli page update --file ./confluence-pages/789012-v7-module-authentica
 ```
 
 `page update --file` reads `pageId`, `title`, downloaded `version`, and `profileName` from the adjacent metadata file when present. It fetches the current Confluence version before updating and refuses to update if the server version differs from the downloaded version, unless `--force` is provided. Use `--force` only when the user explicitly wants to overwrite with the local HTML file.
+
+## Searching Pages
+
+Search for Confluence pages by keyword or CQL (Confluence Query Language):
+
+```bash
+confluence-cli search "authentication module"
+confluence-cli search "release notes" --space DEV
+confluence-cli search "API" --limit 20
+```
+
+Keywords are automatically converted to CQL (`text ~ "..."`). For advanced queries, use `--cql` directly:
+
+```bash
+confluence-cli search --cql 'type=page AND label="release"'
+confluence-cli search --cql 'creator=currentUser()' --space DEV
+confluence-cli search --cql 'lastModified > now("-7d")'
+```
+
+Pagination:
+
+```bash
+confluence-cli search "keyword" --limit 10 --start 0    # first page (default)
+confluence-cli search "keyword" --limit 10 --start 10   # second page
+```
+
+Options:
+
+| Flag | Purpose |
+|---|---|
+| `--cql <cql>` | Direct CQL query (takes priority over keyword) |
+| `-s, --space <key>` | Limit search to a specific space |
+| `-l, --limit <n>` | Max results per page (default: 10) |
+| `--start <n>` | Start offset for pagination |
+| `-p, --profile <name>` | Auth profile (default: active profile) |
+
+When `--space` is provided alongside a keyword, it is appended as `AND space = "KEY"`. When used with `--cql`, it is appended only if the CQL does not already contain a `space` clause.
 
 ## Reading Page Metadata
 
